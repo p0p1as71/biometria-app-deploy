@@ -1,0 +1,163 @@
+{
+  "project_context": {
+    "app_name": "Biometria App",
+    "description": "Mobile web application (Expo/React Native target) for aquaculture operators to capture handwritten field sheets, extract fish weights via GPT-4o, review anomalies, and export to Excel.",
+    "target_audience": "Aquaculture plant operators, often outdoors, wearing gloves, in bright sunlight. High legibility and large touch targets are critical.",
+    "language": "es-ES"
+  },
+  "theme_and_archetype": {
+    "theme": "LIGHT",
+    "archetype": "4 (Swiss & High-Contrast)",
+    "rationale": "Operators need extreme clarity in outdoor/bright environments. True black on stark white provides the best contrast. No decorative gradients or soft shadows. Banned the previous blue/teal aesthetic completely in favor of a rugged, industrial 'digital clipboard' look using Obsidian Black, Paper White, and high-visibility Signal Red/Orange for anomalies."
+  },
+  "typography": {
+    "rules": "High legibility, industrial feel. No Inter for headings. Monospace is MANDATORY for data grids so numbers align visually for rapid scanning.",
+    "fonts": {
+      "heading": "Chivo",
+      "body": "IBM Plex Sans",
+      "data_numbers": "IBM Plex Mono"
+    },
+    "hierarchy": {
+      "h1": "text-3xl md:text-4xl font-black tracking-tight text-neutral-900 uppercase",
+      "h2": "text-2xl font-bold tracking-tight text-neutral-900",
+      "h3": "text-xl font-semibold text-neutral-900",
+      "body": "text-base font-medium text-neutral-800",
+      "data_grid": "text-sm md:text-base font-mono font-semibold",
+      "overline": "text-xs font-bold uppercase tracking-[0.1em] text-neutral-500"
+    }
+  },
+  "color_palette": {
+    "background": {
+      "base": "#FFFFFF",
+      "surface": "#F5F5F5",
+      "surface_alt": "#E5E5E5"
+    },
+    "text": {
+      "primary": "#0A0A0A",
+      "secondary": "#525252",
+      "disabled": "#A3A3A3",
+      "inverse": "#FFFFFF"
+    },
+    "brand": {
+      "primary": "#0A0A0A",
+      "primary_hover": "#262626"
+    },
+    "semantic": {
+      "anomaly_red": {
+        "bg": "#FEF2F2",
+        "border": "#DC2626",
+        "text": "#991B1B",
+        "solid": "#DC2626"
+      },
+      "doubtful_orange": {
+        "bg": "#FFF7ED",
+        "border": "#EA580C",
+        "text": "#9A3412",
+        "solid": "#EA580C"
+      },
+      "normal_green": {
+        "bg": "#F0FDF4",
+        "border": "#16A34A",
+        "text": "#166534",
+        "solid": "#16A34A"
+      }
+    },
+    "forbidden_colors": ["#1B93A4", "#9D4CDD", "#7351B7", "Any teal or purple-blue gradient"]
+  },
+  "spacing_and_layout": {
+    "philosophy": "Rugged, blocky, highly functional. 48px minimum touch targets.",
+    "scale": {
+      "container_padding": "p-4 md:p-6",
+      "element_gap": "gap-4 md:gap-6",
+      "touch_target_min_height": "min-h-[48px]"
+    },
+    "surfaces": {
+      "cards": "bg-white border-2 border-neutral-200 rounded-none shadow-none",
+      "inputs": "bg-neutral-50 border-2 border-neutral-300 rounded-none focus:border-neutral-900 focus:ring-0",
+      "bottom_nav": "bg-white border-t-2 border-neutral-200 pb-safe pt-2"
+    }
+  },
+  "components_strategy": {
+    "button": "Solid rectangular blocks. rounded-none. min-h-[56px] for primary actions. font-bold uppercase tracking-wide.",
+    "data_grid": "For the Review screen (weights): Do NOT use a standard table. Use CSS Grid (grid-cols-4 or grid-cols-5). Each cell represents a weight. Use semantic colors (anomaly_red, doubtful_orange) for cell backgrounds and borders. Must use IBM Plex Mono.",
+    "stats_summary": "Horizontal scroll or tightly packed bento box of metrics (Media, Desv. Est, N, Alertas). Use border-collapse style grids (1px borders sharing edges) for a dense, tactical look.",
+    "photo_viewer": "A button to toggle a modal or a split pane showing the original cropped image of the field sheet, so operators can visually verify doubtful OCR/AI numbers against the handwriting."
+  },
+  "screens": {
+    "Home": {
+      "layout": "Stack layout",
+      "elements": [
+        "Header with App Logo (Biometría)",
+        "Massive primary action block: 'Nueva Captura' (Camera icon)",
+        "Secondary action: 'Subir desde Galería'",
+        "Recent Activity snippet: Minimal list of last 2 sessions"
+      ]
+    },
+    "Processing": {
+      "layout": "Centered overlay / Full screen",
+      "elements": [
+        "High-contrast spinner or progress bar",
+        "Monospace status text: 'ANALIZANDO IMAGEN...', 'EXTRAYENDO DATOS...'",
+        "Industrial/Terminal aesthetic for the loading state to communicate AI processing"
+      ]
+    },
+    "Review": {
+      "layout": "Dense data dashboard (Mobile optimized)",
+      "elements": [
+        "Header: Tank ID / Lote",
+        "Stats row (N, Media, Desviación, Alertas) - Highlighting alerts in Red",
+        "Data Grid: 4-5 columns of weights. Red cells = ±2.5σ anomaly, Orange cells = Doubtful.",
+        "Toggle button: 'Ver Foto Original'",
+        "Sticky Bottom Action: 'Generar Excel' (Black block button) and 'Compartir' (Native share icon)"
+      ]
+    },
+    "History": {
+      "layout": "List view",
+      "elements": [
+        "Chronological list of past captures",
+        "Each item shows: Date, Tank ID, N-count, Alert count",
+        "Tap to view past review screen / Re-download Excel"
+      ]
+    }
+  },
+  "motion_and_interactions": {
+    "philosophy": "Instant and responsive. Avoid long fades.",
+    "hover_states": "Only relevant for desktop/mouse. Use active states (`active:bg-neutral-200`) for touch feedback on mobile.",
+    "transitions": "transition-colors duration-150 ease-in-out"
+  },
+  "icons": {
+    "library": "lucide-react",
+    "usage": "Use bold, unfilled icons. Keep stroke-width to 2 or 2.5 for better visibility outdoors. Banned: emojis."
+  },
+  "testing": {
+    "rules": "All interactive and key informational elements MUST include a data-testid attribute.",
+    "examples": [
+      "data-testid='btn-capture-camera'",
+      "data-testid='btn-generate-excel'",
+      "data-testid='cell-weight-anomaly'",
+      "data-testid='text-stat-mean'"
+    ]
+  },
+  "media": {
+    "image_urls": [
+      {
+        "url": "https://images.pexels.com/photos/7509424/pexels-photo-7509424.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "empty_state_history",
+        "description": "Crowded trout swimming in an outdoor aquaculture basin. Use with heavy black/white filter or low opacity for background."
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1523705480679-b5d0cc17a656?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzl8MHwxfHNlYXJjaHwyfHxjbGlwYm9hcmQlMjBwYXBlciUyMGRhdGF8ZW58MHx8fHwxNzgwNzYxNTAyfDA&ixlib=rb-4.1.0&q=85",
+        "category": "onboarding_or_home",
+        "description": "Clipboard with paper data. Good for illustrating the manual field sheet process before capture."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Build the UI focusing on a mobile-first web view simulating the React Native Expo app.",
+    "Use Tailwind CSS. Avoid any Shadcn components that rely on complex desktop behaviors (like Select or multi-level Dropdowns) unless fully adapted for touch.",
+    "Use pure HTML/Tailwind for the 'Data Grid' (Review screen) since it needs to be highly customized and responsive, not a standard table.",
+    "Strictly enforce the 'Swiss & High-Contrast' palette. DO NOT revert to the old blue/teal scheme.",
+    "Ensure the UI is in Spanish (es-ES).",
+    "Add 'pb-safe' (padding-bottom env(safe-area-inset-bottom)) equivalents to bottom navigation and sticky actions to account for mobile safe areas."
+  ]
+}
