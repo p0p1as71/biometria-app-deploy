@@ -1,7 +1,7 @@
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
-import XLSX from "xlsx";
+import * as XLSX from "xlsx";
 
 import type { TankData } from "@/src/store/types";
 
@@ -68,7 +68,10 @@ export async function generateAndShareExcel(
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
+    a.style.display = "none";
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
     return;
   }
