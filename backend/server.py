@@ -198,7 +198,7 @@ async def _call_gpt4o_vision(image_base64: str) -> dict:
         api_key=EMERGENT_LLM_KEY,
         session_id=f"biometria-{uuid.uuid4()}",
         system_message=SYSTEM_PROMPT,
-    ).with_model("openai", "gpt-5.4")
+    ).with_model("openai", "gpt-4o")
 
     image_content = ImageContent(image_base64=_strip_data_uri(image_base64))
     user_msg = UserMessage(
