@@ -82,28 +82,31 @@ export async function generateAndShareExcel(
     const blob = new Blob([bytes], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });
+    const file = new File([blob], filename, { type: blob.type });
 
-    // Try Web Share API for files (works on Chrome Android, Safari iOS web)
-    try {
-      const nav = navigator as Navigator & {
-        canShare?: (data: { files: File[] }) => boolean;
-        share?: (data: { files: File[]; title?: string; text?: string }) => Promise<void>;
-      };
-      if (nav.canShare && nav.share) {
-        const file = new File([blob], filename, { type: blob.type });
-        if (nav.canShare({ files: [file] })) {
-          await nav.share({
-            files: [file],
-            title: "Biometría",
-            text: `Excel biométrico ${fnameDate}`,
-          });
-          return;
-        }
+    // Attempt Web Share API even if canShare returns false on some browsers (iOS Safari).
+    const nav = navigator as Navigator & {
+      share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>;
+      canShare?: (data: { files: File[] }) => boolean;
+    };
+    if (typeof nav.share === "function") {
+      try {
+        // Try with files first (modern API)
+        await nav.share({
+          files: [file],
+          title: "Biometría",
+          text: `Excel biométrico ${fnameDate}`,
+        });
+        return;
+      } catch (e) {
+        const err = e as Error;
+        if (err.name === "AbortError") return; // user cancelled
+        // share failed (likely unsupported file type on this browser) → fall back to download
+        console.warn("Web Share API falló:", err.message);
       }
-    } catch {
-      // user cancelled or unsupported — fall through to download
     }
 
+    // Fallback: download
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -116,6 +119,7 @@ export async function generateAndShareExcel(
     return;
   }
 
+  // NATIVE (iOS / Android)
   const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
   const path = `${dir}${filename}`;
   await FileSystem.writeAsStringAsync(path, wbOut, {
@@ -123,11 +127,12 @@ export async function generateAndShareExcel(
   });
 
   const canShare = await Sharing.isAvailableAsync();
-  if (canShare) {
-    await Sharing.shareAsync(path, {
-      mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      dialogTitle: "Compartir Excel biométrico",
-      UTI: "org.openxmlformats.spreadsheetml.sheet",
-    });
+  if (!canShare) {
+    throw new Error("Compartir no disponible en este dispositivo");
   }
+  await Sharing.shareAsync(path, {
+    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    dialogTitle: "Compartir Excel biométrico",
+    UTI: "org.openxmlformats.spreadsheetml.sheet",
+  });
 }

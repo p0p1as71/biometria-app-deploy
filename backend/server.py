@@ -130,15 +130,23 @@ Por cada estanque (bloque de 4 columnas), lee COLUMNA POR COLUMNA, de arriba a a
   - Luego columna 3 y columna 4 igual.
   - Total: 200 valores por estanque, en ese orden exacto.
 
-REGLAS OBLIGATORIAS:
-- DEBES extraer TODOS los valores manuscritos visibles del estanque. Si el estanque tiene las 4 columnas rellenas, devuelve EXACTAMENTE 200 pesos (no menos).
+EXTRACCIÓN EXHAUSTIVA (REGLA #1):
+- DEBES extraer TODOS los valores manuscritos visibles del bloque. Si las 4 columnas están rellenas con 50 filas cada una, devuelve EXACTAMENTE 200 pesos. Ni 198, ni 195. 200.
+- Antes de responder, CUENTA los valores de tu array y verifica: ¿son 200? Si no, vuelve a la imagen y busca los que te faltan (suelen ser los de las últimas filas, los pegados al margen, o los que tienen tachones).
+- NUNCA omitas un valor porque dudes de su lectura: si dudas, INCLUYE el valor con tu mejor estimación y MARCA su índice en `doubtful_indices`.
 - Si una mitad (4 columnas) está completamente vacía, NO la incluyas como estanque.
-- Si una mitad está parcialmente rellena, devuelve solo los pesos manuscritos realmente visibles (sin huecos).
-- Marca como dudoso (en doubtful_indices) cualquier valor que NO puedas leer con certeza.
-- Los pesos son números en gramos, típicamente entre 5 y 5000.
 
-FECHA DE LA HOJA:
-En la cabecera (parte superior) de la hoja suele aparecer una fecha manuscrita, normalmente en formato "D-M-YY" o "DD-MM-YYYY" (ej: "1-6-26", "23-11-2025"). Si la ves, devuélvela en formato ISO "YYYY-MM-DD". Si no la ves o no puedes leerla con certeza, devuelve null.
+FECHA DE LA HOJA (REGLA #2):
+- En la ESQUINA SUPERIOR DERECHA de la hoja hay una FECHA manuscrita, normalmente escrita con boli ROJO o AZUL, encima de la rejilla.
+- Formatos típicos en España: "D-M-YY" (ej: "1-6-26" = 1 de junio de 2026), "DD-MM-YY", "DD/MM/YYYY", "DD.MM.YYYY".
+- Cuando veas "YY" de dos dígitos, conviértelo asumiendo 20YY (ej: 26 -> 2026, 25 -> 2025).
+- BUSCA EN TODA LA CABECERA, no solo en el centro. Mira la zona superior derecha con atención.
+- Devuelve la fecha SIEMPRE en formato ISO estándar: "YYYY-MM-DD".
+- Si después de mirar bien NO ves ninguna fecha, devuelve null.
+
+VALORES:
+- Los pesos son números en gramos, típicamente entre 5 y 5000.
+- Marca como dudoso (en doubtful_indices) cualquier valor que NO puedas leer con certeza, pero SIEMPRE inclúyelo en weights con tu mejor estimación.
 
 RESPONDE EXCLUSIVAMENTE con JSON válido (sin markdown, sin ```), con esta estructura exacta:
 {
@@ -152,8 +160,8 @@ RESPONDE EXCLUSIVAMENTE con JSON válido (sin markdown, sin ```), con esta estru
   ]
 }
 
-- "sheet_date" en ISO "YYYY-MM-DD" o null si no se distingue.
-- "weights" siempre números (float o int), nunca strings.
+- "sheet_date" en ISO "YYYY-MM-DD" o null si realmente no se distingue.
+- "weights" siempre números (float o int), nunca strings, longitud EXACTA del bloque rellenado.
 - "doubtful_indices" son índices 0-based de pesos cuya lectura es incierta.
 - Si no detectas ningún estanque, devuelve {"sheet_date": null, "tanks": []}.
 - NO incluyas comentarios ni explicación. SOLO el JSON.
@@ -190,7 +198,7 @@ async def _call_gpt4o_vision(image_base64: str) -> dict:
         api_key=EMERGENT_LLM_KEY,
         session_id=f"biometria-{uuid.uuid4()}",
         system_message=SYSTEM_PROMPT,
-    ).with_model("openai", "gpt-4o")
+    ).with_model("openai", "gpt-5.4")
 
     image_content = ImageContent(image_base64=_strip_data_uri(image_base64))
     user_msg = UserMessage(
@@ -311,6 +319,30 @@ async def get_session(session_id: str):
     doc = await db.sessions.find_one({"id": session_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
+    created_at = doc.get("created_at")
+    if isinstance(created_at, str):
+        try:
+            doc["created_at"] = datetime.fromisoformat(created_at)
+        except ValueError:
+            doc["created_at"] = datetime.now(timezone.utc)
+    return Session(**doc)
+
+
+class SessionUpdate(BaseModel):
+    sheet_date: Optional[str] = None
+
+
+@api_router.patch("/sessions/{session_id}", response_model=Session)
+async def update_session(session_id: str, payload: SessionUpdate):
+    updates = {}
+    if payload.sheet_date is not None:
+        updates["sheet_date"] = payload.sheet_date or None
+    if not updates:
+        raise HTTPException(status_code=400, detail="Nada que actualizar")
+    res = await db.sessions.update_one({"id": session_id}, {"$set": updates})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Sesión no encontrada")
+    doc = await db.sessions.find_one({"id": session_id}, {"_id": 0})
     created_at = doc.get("created_at")
     if isinstance(created_at, str):
         try:

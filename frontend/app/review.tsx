@@ -5,10 +5,12 @@ import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
   useWindowDimensions,
@@ -40,7 +42,9 @@ export default function ReviewScreen() {
   const tanks = currentSession.tanks;
   const imageB64 = currentSession.imageBase64;
   const capturedAt = currentSession.capturedAt ?? new Date().toISOString();
-  const sheetDate = currentSession.sheetDate;
+  const [sheetDate, setSheetDate] = useState<string | null>(currentSession.sheetDate);
+  const [editingDate, setEditingDate] = useState(false);
+  const [dateInput, setDateInput] = useState("");
 
   const totalAlerts = useMemo(() => tanks.reduce((s, t) => s + t.alerts, 0), [tanks]);
 
@@ -72,12 +76,52 @@ export default function ReviewScreen() {
   const handleExcel = useCallback(async () => {
     try {
       await generateAndShareExcel(tanks, capturedAt, sheetDate);
+      setSavedMsg(Platform.OS === "web" ? "Excel descargado" : "Excel listo para compartir");
+      setTimeout(() => setSavedMsg(null), 2500);
       handleSave();
     } catch (e) {
-      setSavedMsg(e instanceof Error ? e.message : "Error al exportar");
+      setSavedMsg(e instanceof Error ? `Error: ${e.message}` : "Error al exportar");
       setTimeout(() => setSavedMsg(null), 3500);
     }
   }, [tanks, capturedAt, sheetDate, handleSave]);
+
+  const normalizeDateInput = (raw: string): string | null => {
+    const s = raw.trim();
+    if (!s) return null;
+    // Already ISO YYYY-MM-DD
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) {
+      const [, y, mo, d] = m;
+      return `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    }
+    // D-M-YY or DD-MM-YYYY (with - / .)
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+    if (m) {
+      const [, d, mo, y] = m;
+      const yy = y.length === 2 ? `20${y}` : y.padStart(4, "0");
+      return `${yy}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    }
+    return null;
+  };
+
+  const handleSaveDate = useCallback(() => {
+    const iso = normalizeDateInput(dateInput);
+    if (!iso) {
+      setSavedMsg("Formato no válido. Usa DD-MM-YYYY o YYYY-MM-DD");
+      setTimeout(() => setSavedMsg(null), 3000);
+      return;
+    }
+    setSheetDate(iso);
+    currentSession.sheetDate = iso;
+    setEditingDate(false);
+    setSavedMsg("Fecha actualizada");
+    setTimeout(() => setSavedMsg(null), 2000);
+  }, [dateInput]);
+
+  const openEditDate = useCallback(() => {
+    setDateInput(sheetDate || "");
+    setEditingDate(true);
+  }, [sheetDate]);
 
   if (tanks.length === 0) {
     return (
@@ -114,20 +158,24 @@ export default function ReviewScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
-        {/* Sheet date */}
-        {sheetDate ? (
-          <View style={styles.dateBar} testID="sheet-date">
-            <Feather name="calendar" size={16} color={colors.text} />
-            <Text style={styles.dateBarText}>FECHA HOJA: {sheetDate}</Text>
-          </View>
-        ) : (
-          <View style={styles.dateBar}>
-            <Feather name="calendar" size={16} color={colors.textSecondary} />
-            <Text style={[styles.dateBarText, { color: colors.textSecondary }]}>
-              FECHA NO DETECTADA
-            </Text>
-          </View>
-        )}
+        {/* Sheet date - tappable to edit */}
+        <TouchableOpacity
+          style={styles.dateBar}
+          onPress={openEditDate}
+          activeOpacity={0.7}
+          testID="sheet-date-bar"
+        >
+          <Feather name="calendar" size={16} color={sheetDate ? colors.text : colors.textSecondary} />
+          <Text
+            style={[
+              styles.dateBarText,
+              !sheetDate && { color: colors.textSecondary },
+            ]}
+          >
+            {sheetDate ? `FECHA HOJA: ${sheetDate}` : "FECHA NO DETECTADA — TOCA PARA EDITAR"}
+          </Text>
+          <Feather name="edit-2" size={14} color={colors.text} />
+        </TouchableOpacity>
 
         {/* Global alert banner */}
         {totalAlerts > 0 ? (
@@ -304,6 +352,50 @@ export default function ReviewScreen() {
               <Text style={styles.emptyText}>Sin imagen disponible.</Text>
             )}
           </View>
+        </Pressable>
+      </Modal>
+
+      {/* Date edit modal */}
+      <Modal
+        visible={editingDate}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingDate(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setEditingDate(false)}>
+          <Pressable style={styles.dateModalCard} onPress={(e) => e.stopPropagation?.()}>
+            <Text style={styles.modalTitle}>EDITAR FECHA HOJA</Text>
+            <Text style={styles.dateHint}>
+              Formato: DD-MM-YYYY o YYYY-MM-DD (ej: 01-06-2026)
+            </Text>
+            <TextInput
+              testID="date-input"
+              style={styles.dateInputBox}
+              value={dateInput}
+              onChangeText={setDateInput}
+              placeholder="01-06-2026"
+              placeholderTextColor={colors.textDisabled}
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <View style={styles.dateModalActions}>
+              <TouchableOpacity
+                style={styles.dateModalCancel}
+                onPress={() => setEditingDate(false)}
+                testID="btn-cancel-date"
+              >
+                <Text style={styles.dateModalCancelText}>CANCELAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dateModalSave}
+                onPress={handleSaveDate}
+                testID="btn-save-date"
+              >
+                <Text style={styles.dateModalSaveText}>GUARDAR</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </SafeAreaView>
@@ -505,4 +597,34 @@ const styles = StyleSheet.create({
   },
   modalTitle: { fontWeight: "900", letterSpacing: 1.5, color: colors.text, fontSize: 14 },
   modalImage: { width: "100%", aspectRatio: 0.75, backgroundColor: colors.surface },
+  dateModalCard: { backgroundColor: colors.bg, width: "100%", padding: spacing.md, gap: spacing.sm },
+  dateHint: { color: colors.textSecondary, fontSize: 12 },
+  dateInputBox: {
+    borderWidth: 2,
+    borderColor: colors.text,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.text,
+    fontFamily: "Courier",
+  },
+  dateModalActions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
+  dateModalCancel: {
+    flex: 1,
+    borderWidth: 2,
+    borderColor: colors.text,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dateModalCancelText: { color: colors.text, fontWeight: "900", letterSpacing: 1, fontSize: 13 },
+  dateModalSave: {
+    flex: 1,
+    backgroundColor: colors.text,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dateModalSaveText: { color: colors.textInverse, fontWeight: "900", letterSpacing: 1, fontSize: 13 },
 });
