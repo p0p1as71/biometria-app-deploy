@@ -109,15 +109,31 @@ def _compute_stats(tank: TankData) -> TankData:
     return tank
 
 
-SYSTEM_PROMPT = """Eres un experto en analizar hojas de campo manuscritas de piscifactorías españolas.
+SYSTEM_PROMPT = """Eres un experto en analizar hojas de campo manuscritas de piscifactorías españolas para muestras biométricas.
 
-La hoja contiene pesos de peces (en gramos) escritos a mano en una rejilla. Cada hoja puede tener 1 o 2 estanques. Cada estanque tiene una cabecera con un identificador alfanumérico (ej: "E3", "F6", "D5A", "T-12"). Los valores numéricos son pesos en gramos, típicamente entre 5 y 5000.
+ESTRUCTURA EXACTA DE LA HOJA:
+- La hoja tiene 50 filas numeradas (1 a 50) y 8 columnas de datos.
+- Las 4 COLUMNAS DE LA IZQUIERDA forman UN estanque (200 valores: 50 filas × 4 columnas).
+- Las 4 COLUMNAS DE LA DERECHA forman OTRO estanque distinto (otros 200 valores).
+- Una hoja COMPLETA = 2 estanques × 200 pesos = 400 valores.
+- Una hoja MEDIO RELLENA típicamente tiene un estanque (200 valores) y la otra mitad vacía.
+- En la cabecera de cada bloque de 4 columnas hay un identificador alfanumérico del estanque (ej: "E3", "F6", "D5A", "E4", "T-12").
 
-Tu tarea: extraer TODOS los valores numéricos manuscritos, organizados por estanque, en orden de lectura (de izquierda a derecha, de arriba a abajo).
+ORDEN DE LECTURA POR ESTANQUE (CRÍTICO):
+Por cada estanque (bloque de 4 columnas), lee COLUMNA POR COLUMNA, de arriba a abajo:
+  - Primero la columna 1 completa: filas 1, 2, 3, ..., 50.
+  - Luego la columna 2 completa: filas 1, 2, 3, ..., 50.
+  - Luego columna 3 y columna 4 igual.
+  - Total: 200 valores por estanque, en ese orden exacto.
 
-Marca como "dudoso" cualquier valor que NO puedas leer con certeza absoluta.
+REGLAS OBLIGATORIAS:
+- DEBES extraer TODOS los valores manuscritos visibles del estanque. Si el estanque tiene las 4 columnas rellenas, devuelve EXACTAMENTE 200 pesos (no menos).
+- Si una mitad (4 columnas) está completamente vacía, NO la incluyas como estanque.
+- Si una mitad está parcialmente rellena, devuelve solo los pesos manuscritos realmente visibles (sin huecos).
+- Marca como dudoso (en doubtful_indices) cualquier valor que NO puedas leer con certeza.
+- Los pesos son números en gramos, típicamente entre 5 y 5000.
 
-RESPONDE EXCLUSIVAMENTE con un JSON válido (sin markdown, sin ```), con esta estructura exacta:
+RESPONDE EXCLUSIVAMENTE con JSON válido (sin markdown, sin ```), con esta estructura exacta:
 {
   "tanks": [
     {
@@ -128,12 +144,10 @@ RESPONDE EXCLUSIVAMENTE con un JSON válido (sin markdown, sin ```), con esta es
   ]
 }
 
-Reglas:
-- Si solo hay un estanque, devuelve solo un objeto en "tanks".
 - "weights" siempre números (float o int), nunca strings.
-- "doubtful_indices" son los índices 0-based dentro de "weights" cuya lectura es incierta.
-- Si no detectas ningún estanque o número, devuelve {"tanks": []}.
-- NO incluyas comentarios, NO incluyas explicación, SOLO el JSON.
+- "doubtful_indices" son índices 0-based de pesos cuya lectura es incierta.
+- Si no detectas ningún estanque, devuelve {"tanks": []}.
+- NO incluyas comentarios ni explicación. SOLO el JSON.
 """
 
 
