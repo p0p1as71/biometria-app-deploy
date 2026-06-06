@@ -38,7 +38,7 @@ export default function SessionDetailScreen() {
 
   const openInReview = useCallback(() => {
     if (!session) return;
-    currentSession.set(session.tanks, session.image_base64 ?? null);
+    currentSession.set(session.tanks, session.image_base64 ?? null, session.sheet_date ?? null);
     router.push("/review");
   }, [session, router]);
 
@@ -46,7 +46,7 @@ export default function SessionDetailScreen() {
     if (!session) return;
     setExporting(true);
     try {
-      await generateAndShareExcel(session.tanks, session.created_at);
+      await generateAndShareExcel(session.tanks, session.created_at, session.sheet_date);
     } finally {
       setExporting(false);
     }
@@ -72,7 +72,14 @@ export default function SessionDetailScreen() {
         </View>
       ) : (
         <View style={styles.body}>
-          <Text style={styles.overline}>FECHA</Text>
+          {session.sheet_date ? (
+            <>
+              <Text style={styles.overline}>FECHA HOJA</Text>
+              <Text style={styles.bigText}>{session.sheet_date}</Text>
+              <View style={{ height: spacing.sm }} />
+            </>
+          ) : null}
+          <Text style={styles.overline}>GUARDADO</Text>
           <Text style={styles.bigText}>{new Date(session.created_at).toLocaleString("es-ES")}</Text>
 
           <View style={{ height: spacing.md }} />

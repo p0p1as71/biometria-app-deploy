@@ -93,16 +93,18 @@ export default function HistoryScreen() {
             >
               <View style={styles.itemTop}>
                 <Text style={styles.itemDate}>
-                  {new Date(item.created_at).toLocaleDateString("es-ES", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                  })}{" "}
-                  ·{" "}
-                  {new Date(item.created_at).toLocaleTimeString("es-ES", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {item.sheet_date
+                    ? `HOJA: ${item.sheet_date}`
+                    : new Date(item.created_at).toLocaleDateString("es-ES", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      }) +
+                      " · " +
+                      new Date(item.created_at).toLocaleTimeString("es-ES", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
                 </Text>
                 {item.alert_count > 0 ? (
                   <View style={styles.alertBadge}>
@@ -112,7 +114,16 @@ export default function HistoryScreen() {
               </View>
               <Text style={styles.itemTanks}>{item.tank_ids.join(" · ") || "—"}</Text>
               <View style={styles.itemBottom}>
-                <Text style={styles.itemMeta}>N = {item.sample_count}</Text>
+                <Text style={styles.itemMeta}>
+                  N = {item.sample_count}
+                  {item.sheet_date
+                    ? " · guardado " +
+                      new Date(item.created_at).toLocaleDateString("es-ES", {
+                        day: "2-digit",
+                        month: "2-digit",
+                      })
+                    : ""}
+                </Text>
                 <Feather name="chevron-right" size={18} color={colors.text} />
               </View>
             </TouchableOpacity>

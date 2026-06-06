@@ -11,11 +11,13 @@ export interface TankData {
 
 export interface ProcessResponse {
   tanks: TankData[];
+  sheet_date?: string | null;
 }
 
 export interface SessionSummary {
   id: string;
   created_at: string;
+  sheet_date?: string | null;
   tank_ids: string[];
   sample_count: number;
   alert_count: number;
@@ -24,6 +26,7 @@ export interface SessionSummary {
 export interface SessionDetail {
   id: string;
   created_at: string;
+  sheet_date?: string | null;
   tanks: TankData[];
   image_base64?: string | null;
   note?: string | null;

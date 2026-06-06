@@ -40,38 +40,44 @@ export default function ReviewScreen() {
   const tanks = currentSession.tanks;
   const imageB64 = currentSession.imageBase64;
   const capturedAt = currentSession.capturedAt ?? new Date().toISOString();
+  const sheetDate = currentSession.sheetDate;
 
   const totalAlerts = useMemo(() => tanks.reduce((s, t) => s + t.alerts, 0), [tanks]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);
     try {
-      await fetch(`${BACKEND}/api/sessions`, {
+      const resp = await fetch(`${BACKEND}/api/sessions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tanks,
+          sheet_date: sheetDate,
           image_base64: imageB64,
         }),
       });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
       setSavedMsg("Sesión guardada");
-      setTimeout(() => setSavedMsg(null), 2000);
-    } catch {
-      setSavedMsg("Error al guardar");
+      setTimeout(() => setSavedMsg(null), 2500);
+    } catch (e) {
+      setSavedMsg(e instanceof Error ? `Error: ${e.message}` : "Error al guardar");
+      setTimeout(() => setSavedMsg(null), 3500);
     } finally {
       setSaving(false);
     }
-  }, [tanks, imageB64]);
+  }, [tanks, imageB64, sheetDate]);
 
   const handleExcel = useCallback(async () => {
     try {
-      await generateAndShareExcel(tanks, capturedAt);
-      // Auto-save once Excel generated
+      await generateAndShareExcel(tanks, capturedAt, sheetDate);
       handleSave();
     } catch (e) {
       setSavedMsg(e instanceof Error ? e.message : "Error al exportar");
+      setTimeout(() => setSavedMsg(null), 3500);
     }
-  }, [tanks, capturedAt, handleSave]);
+  }, [tanks, capturedAt, sheetDate, handleSave]);
 
   if (tanks.length === 0) {
     return (
@@ -108,6 +114,21 @@ export default function ReviewScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body}>
+        {/* Sheet date */}
+        {sheetDate ? (
+          <View style={styles.dateBar} testID="sheet-date">
+            <Feather name="calendar" size={16} color={colors.text} />
+            <Text style={styles.dateBarText}>FECHA HOJA: {sheetDate}</Text>
+          </View>
+        ) : (
+          <View style={styles.dateBar}>
+            <Feather name="calendar" size={16} color={colors.textSecondary} />
+            <Text style={[styles.dateBarText, { color: colors.textSecondary }]}>
+              FECHA NO DETECTADA
+            </Text>
+          </View>
+        )}
+
         {/* Global alert banner */}
         {totalAlerts > 0 ? (
           <View style={styles.alertBanner} testID="alerts-banner">
@@ -131,11 +152,29 @@ export default function ReviewScreen() {
                 <Text style={styles.overline}>ESTANQUE</Text>
                 <Text style={styles.tankId} testID={`tank-id-${ti}`}>{tank.tank_id}</Text>
               </View>
-              {tank.alerts > 0 ? (
-                <View style={styles.tankAlertPill}>
-                  <Text style={styles.tankAlertText}>{tank.alerts} ALERTAS</Text>
+              <View style={styles.tankHeaderRight}>
+                <View
+                  style={[
+                    styles.countPill,
+                    tank.count >= 200 ? styles.countPillOk : styles.countPillWarn,
+                  ]}
+                  testID={`count-pill-${ti}`}
+                >
+                  <Text
+                    style={[
+                      styles.countPillText,
+                      tank.count >= 200 ? styles.countPillTextOk : styles.countPillTextWarn,
+                    ]}
+                  >
+                    {tank.count}/200
+                  </Text>
                 </View>
-              ) : null}
+                {tank.alerts > 0 ? (
+                  <View style={styles.tankAlertPill}>
+                    <Text style={styles.tankAlertText}>{tank.alerts} ALERTAS</Text>
+                  </View>
+                ) : null}
+              </View>
             </View>
 
             {/* Stats */}
@@ -206,14 +245,15 @@ export default function ReviewScreen() {
           <LegendChip color={colors.doubtful.solid} label="Dudoso" />
           <LegendChip color={colors.normal.solid} label="Normal" />
         </View>
-
-        {savedMsg ? (
-          <View style={styles.toast} testID="toast">
-            <Feather name="check" size={16} color={colors.textInverse} />
-            <Text style={styles.toastText}>{savedMsg}</Text>
-          </View>
-        ) : null}
       </ScrollView>
+
+      {/* Floating toast above bottom bar */}
+      {savedMsg ? (
+        <View style={styles.toast} testID="toast" pointerEvents="none">
+          <Feather name="check" size={16} color={colors.textInverse} />
+          <Text style={styles.toastText}>{savedMsg}</Text>
+        </View>
+      ) : null}
 
       {/* Sticky bottom actions */}
       <SafeAreaView edges={["bottom"]} style={styles.bottomBar}>
@@ -417,7 +457,7 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: colors.textInverse, fontWeight: "900", letterSpacing: 1 },
   toast: {
     position: "absolute",
-    bottom: 0,
+    bottom: 110,
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
@@ -425,8 +465,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.text,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    zIndex: 1000,
+    left: spacing.md,
+    right: spacing.md,
+    justifyContent: "center",
   },
   toastText: { color: colors.textInverse, fontWeight: "800", fontSize: 12, letterSpacing: 0.5 },
+  dateBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.text,
+  },
+  dateBarText: { fontWeight: "900", letterSpacing: 1, color: colors.text, fontSize: 13 },
+  tankHeaderRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+  countPill: { paddingHorizontal: 10, paddingVertical: 6, borderWidth: 2 },
+  countPillOk: { backgroundColor: colors.normal.bg, borderColor: colors.normal.solid },
+  countPillWarn: { backgroundColor: colors.doubtful.bg, borderColor: colors.doubtful.solid },
+  countPillText: { fontWeight: "900", fontSize: 11, letterSpacing: 0.8, fontFamily: "Courier" },
+  countPillTextOk: { color: colors.normal.text },
+  countPillTextWarn: { color: colors.doubtful.text },
   modalBackdrop: {
     flex: 1,
     backgroundColor: "rgba(10,10,10,0.92)",

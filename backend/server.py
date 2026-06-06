@@ -48,19 +48,22 @@ class ProcessImageRequest(BaseModel):
 
 class ProcessImageResponse(BaseModel):
     tanks: List[TankData]
+    sheet_date: Optional[str] = None  # date written on the field sheet header, ISO-like
     raw_response: Optional[str] = None
 
 
 class Session(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    sheet_date: Optional[str] = None
     tanks: List[TankData]
-    image_base64: Optional[str] = None  # store thumbnail for later viewing
+    image_base64: Optional[str] = None
     note: Optional[str] = None
 
 
 class SessionCreate(BaseModel):
     tanks: List[TankData]
+    sheet_date: Optional[str] = None
     image_base64: Optional[str] = None
     note: Optional[str] = None
 
@@ -68,6 +71,7 @@ class SessionCreate(BaseModel):
 class SessionSummary(BaseModel):
     id: str
     created_at: datetime
+    sheet_date: Optional[str] = None
     tank_ids: List[str]
     sample_count: int
     alert_count: int
@@ -133,8 +137,12 @@ REGLAS OBLIGATORIAS:
 - Marca como dudoso (en doubtful_indices) cualquier valor que NO puedas leer con certeza.
 - Los pesos son números en gramos, típicamente entre 5 y 5000.
 
+FECHA DE LA HOJA:
+En la cabecera (parte superior) de la hoja suele aparecer una fecha manuscrita, normalmente en formato "D-M-YY" o "DD-MM-YYYY" (ej: "1-6-26", "23-11-2025"). Si la ves, devuélvela en formato ISO "YYYY-MM-DD". Si no la ves o no puedes leerla con certeza, devuelve null.
+
 RESPONDE EXCLUSIVAMENTE con JSON válido (sin markdown, sin ```), con esta estructura exacta:
 {
+  "sheet_date": "2026-06-01",
   "tanks": [
     {
       "tank_id": "E3",
@@ -144,9 +152,10 @@ RESPONDE EXCLUSIVAMENTE con JSON válido (sin markdown, sin ```), con esta estru
   ]
 }
 
+- "sheet_date" en ISO "YYYY-MM-DD" o null si no se distingue.
 - "weights" siempre números (float o int), nunca strings.
 - "doubtful_indices" son índices 0-based de pesos cuya lectura es incierta.
-- Si no detectas ningún estanque, devuelve {"tanks": []}.
+- Si no detectas ningún estanque, devuelve {"sheet_date": null, "tanks": []}.
 - NO incluyas comentarios ni explicación. SOLO el JSON.
 """
 
@@ -244,14 +253,24 @@ async def process_image(req: ProcessImageRequest):
             logger.exception("Error parseando un tank")
             continue
 
-    return ProcessImageResponse(tanks=tanks)
+    sheet_date_raw = parsed.get("sheet_date")
+    sheet_date = str(sheet_date_raw).strip() if sheet_date_raw else None
+    if sheet_date in ("", "null", "None"):
+        sheet_date = None
+
+    return ProcessImageResponse(tanks=tanks, sheet_date=sheet_date)
 
 
 @api_router.post("/sessions", response_model=Session)
 async def create_session(payload: SessionCreate):
     # Re-compute stats on save for safety
     tanks = [_compute_stats(TankData(**t.model_dump())) for t in payload.tanks]
-    session = Session(tanks=tanks, image_base64=payload.image_base64, note=payload.note)
+    session = Session(
+        tanks=tanks,
+        sheet_date=payload.sheet_date,
+        image_base64=payload.image_base64,
+        note=payload.note,
+    )
     doc = session.model_dump()
     doc["created_at"] = doc["created_at"].isoformat()
     await db.sessions.insert_one(doc)
@@ -277,6 +296,7 @@ async def list_sessions():
             items.append(SessionSummary(
                 id=d["id"],
                 created_at=created_at,
+                sheet_date=d.get("sheet_date"),
                 tank_ids=tank_ids,
                 sample_count=sample_count,
                 alert_count=alert_count,

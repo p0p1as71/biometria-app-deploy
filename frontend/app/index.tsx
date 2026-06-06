@@ -61,7 +61,7 @@ export default function Home() {
         if (!data.tanks || data.tanks.length === 0) {
           throw new Error("No se detectaron estanques o pesos en la imagen.");
         }
-        currentSession.set(data.tanks, base64);
+        currentSession.set(data.tanks, base64, data.sheet_date ?? null);
         if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         router.push("/review");
       } catch (e: unknown) {
